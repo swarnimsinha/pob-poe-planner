@@ -100,3 +100,17 @@ class TestStatRegistry:
         stat_id, value = result
         assert stat_id == "explicit.stat_3299347043"
         assert value == 35.0  # low end of the range
+
+    def test_lookup_case_insensitive_query(self):
+        # Registry has "+# to maximum Life"; query with lowercase should still match
+        reg = self._make_registry()
+        result = reg.lookup("+82 to maximum life")  # lowercase 'life'
+        assert result is not None
+        assert result[0] == "explicit.stat_3299347043"
+
+    def test_lookup_case_insensitive_registry(self):
+        # Registry entry with different case should be found by a normalised query
+        reg = StatRegistry([{"id": "explicit.stat_test", "text": "+# To Maximum Life"}])
+        result = reg.lookup("+50 to maximum life")
+        assert result is not None
+        assert result[0] == "explicit.stat_test"

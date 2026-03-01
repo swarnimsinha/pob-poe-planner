@@ -48,17 +48,17 @@ class StatRegistry:
     """Maps normalized POB mod text to PoE trade stat IDs."""
 
     def __init__(self, entries: list[dict]):
-        # Build lookup: normalized_text -> stat_id
+        # Build lookup: normalized_text (lowercased) -> stat_id
         self._lookup: dict[str, str] = {}
         for entry in entries:
-            key = _normalize_mod_text(entry.get("text", ""))
+            key = _normalize_mod_text(entry.get("text", "")).lower()
             if key:
                 self._lookup[key] = entry["id"]
 
     def lookup(self, mod_text: str) -> Optional[tuple[str, float]]:
         """Return (stat_id, value) for a mod, or None if not mappable."""
         value = _extract_value(mod_text)
-        key = _normalize_mod_text(mod_text)
+        key = _normalize_mod_text(mod_text).lower()
         stat_id = self._lookup.get(key)
         if stat_id:
             return (stat_id, value)
