@@ -254,7 +254,7 @@ def _parse_item_text(text: str) -> Optional[ParsedItem]:
                 item_level = int(line.split(":", 1)[1].strip())
             except ValueError:
                 pass
-        elif line.startswith("implicits:"):
+        elif line.lower().startswith("implicits:"):
             in_mods = True
             try:
                 implicits_remaining = int(line.split(":", 1)[1].strip())
