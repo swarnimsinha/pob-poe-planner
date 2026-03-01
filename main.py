@@ -4,7 +4,7 @@ poe-planner: Generate a Better Trading import string from a pobb.in build.
 
 Usage:
   python main.py <pobb.in URL> [--league LEAGUE] [--version 1|2] [--no-api]
-                 [--filter-strategy STRATEGY] [--filter-top-n N]
+                 [--filter-strategy STRATEGY] [--filter-top-n N] [--verbose]
 
 Examples:
   python main.py https://pobb.in/mmbI9FaEzjsi --league Standard
@@ -12,6 +12,7 @@ Examples:
   python main.py https://pobb.in/mmbI9FaEzjsi --no-api   # print trade URLs only
   python main.py https://pobb.in/mmbI9FaEzjsi --filter-strategy none  # no stat filters
   python main.py https://pobb.in/mmbI9FaEzjsi --filter-top-n 3        # top 3 enabled
+  python main.py https://pobb.in/mmbI9FaEzjsi --no-api --verbose   # show mod match report
 """
 
 import argparse
@@ -19,6 +20,7 @@ import sys
 
 from src.better_trading import generate_import_string
 from src.filter_strategies import get_strategy
+from src.mod_priority import rank_mods_for_slot
 from src.pob_parser import fetch_build
 from src.poe_trade import _item_key, create_searches
 from src.stat_registry import fetch_stat_registry
@@ -117,8 +119,12 @@ def main() -> None:
         print()
 
     # ── 3b. Verbose mod-match report ───────────────────────────────────────
+    if args.verbose and registry is None:
+        print("[verbose] Mod match report skipped: stat registry not available "
+              "(use --filter-strategy top-n-and to enable it).")
+        print()
+
     if args.verbose and registry is not None:
-        from src.mod_priority import rank_mods_for_slot
         print("Mod match report:")
         for item in build.items:
             if not item.is_rare:
