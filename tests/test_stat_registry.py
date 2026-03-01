@@ -25,6 +25,9 @@ class TestNormalizeModText:
     def test_collapses_parenthetical_range_at_start(self):
         assert _normalize_mod_text("(10-15)% increased Attack Speed") == "#% increased Attack Speed"
 
+    def test_collapses_float_parenthetical_range(self):
+        assert _normalize_mod_text("(0.2-0.4)% of Physical Attack Damage Leeched") == "#% of Physical Attack Damage Leeched"
+
 
 class TestExtractValue:
     def test_integer(self):
@@ -42,6 +45,10 @@ class TestExtractValue:
 
     def test_decimal(self):
         assert _extract_value("12.5% increased Cast Speed") == 12.5
+
+    def test_extract_value_parenthetical_range(self):
+        # _extract_value should return the low end (first number in the string)
+        assert _extract_value("+(35-45) to maximum Life") == 35.0
 
 
 from src.stat_registry import StatRegistry
@@ -93,7 +100,3 @@ class TestStatRegistry:
         stat_id, value = result
         assert stat_id == "explicit.stat_3299347043"
         assert value == 35.0  # low end of the range
-
-    def test_extract_value_parenthetical_range(self):
-        # _extract_value should return the low end (first number in the string)
-        assert _extract_value("+(35-45) to maximum Life") == 35.0
