@@ -53,8 +53,13 @@ def main() -> None:
     parser.add_argument(
         "--filter-top-n",
         type=int,
-        default=2,
-        help="Number of mods to pre-enable in the trade search (default: 2)",
+        default=0,
+        help="Number of mods to pre-enable in the trade search (default: 0 = all disabled)",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Print mod-by-mod match report for rare items after loading the stat registry",
     )
     args = parser.parse_args()
 
@@ -109,6 +114,27 @@ def main() -> None:
             strategy = None
         else:
             print("  Stat registry loaded.")
+        print()
+
+    # ── 3b. Verbose mod-match report ───────────────────────────────────────
+    if args.verbose and registry is not None:
+        from src.mod_priority import rank_mods_for_slot
+        print("Mod match report:")
+        for item in build.items:
+            if not item.is_rare:
+                continue
+            ranked = rank_mods_for_slot(item.mods, item.slot)
+            matched = 0
+            print(f"  [Rare] {item.display_title}")
+            for mod in ranked:
+                result = registry.lookup(mod)
+                if result:
+                    stat_id, _ = result
+                    print(f"    {mod:<50} → {stat_id} ✓")
+                    matched += 1
+                else:
+                    print(f"    {mod:<50} → no match ✗")
+            print(f"    {matched}/{len(ranked)} matched")
         print()
 
     # ── 4. Create saved searches via the PoE trade API ────────────────────
