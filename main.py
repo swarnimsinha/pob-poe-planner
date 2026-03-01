@@ -12,7 +12,7 @@ Examples:
   python main.py https://pobb.in/mmbI9FaEzjsi --no-api   # print trade URLs only
   python main.py https://pobb.in/mmbI9FaEzjsi --filter-strategy none  # no stat filters
   python main.py https://pobb.in/mmbI9FaEzjsi --filter-top-n 3        # top 3 enabled
-  python main.py https://pobb.in/mmbI9FaEzjsi --no-api --verbose   # show mod match report
+  python main.py https://pobb.in/mmbI9FaEzjsi --league Standard --verbose  # show mod match report
 """
 
 import argparse
