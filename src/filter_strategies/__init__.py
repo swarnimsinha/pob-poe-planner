@@ -5,7 +5,7 @@ _STRATEGIES = {
 }
 
 
-def get_strategy(name: str, top_n: int = 2):
+def get_strategy(name: str, top_n: int = 0):
     """
     Return a ModFilterStrategy instance for the given name, or None for 'none'.
 

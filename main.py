@@ -27,7 +27,7 @@ from src.stat_registry import fetch_stat_registry
 from src.trade_queries import generate_query
 
 
-def main() -> None:
+def _build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Generate a Better Trading import string from a pobb.in build.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -63,7 +63,11 @@ def main() -> None:
         action="store_true",
         help="Print mod-by-mod match report for rare items after loading the stat registry",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args = _build_argument_parser().parse_args()
 
     # ── 1. Fetch & parse the build ─────────────────────────────────────────
     print(f"Fetching build: {args.build_url}")
