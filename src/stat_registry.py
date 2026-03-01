@@ -29,7 +29,10 @@ _CACHE_TTL_SECONDS = 7 * 24 * 3600  # re-fetch stat list at most once per week
 
 
 def _normalize_mod_text(text: str) -> str:
-    """Replace all numeric values (int or float) with '#'."""
+    """Replace all numeric values (int or float) with '#', handling range notation."""
+    # Collapse parenthetical ranges like (35-45) to just the first number: 35
+    text = re.sub(r"\((\d+)-(\d+)\)", r"\1", text)
+    # Replace floats first to avoid double-matching the integer part
     text = re.sub(r"\d+\.\d+", "#", text)
     text = re.sub(r"\d+", "#", text)
     return text.strip()
