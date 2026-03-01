@@ -1,4 +1,4 @@
-from src.stat_registry import _normalize_mod_text, _extract_value
+from src.stat_registry import _normalize_mod_text, _extract_value, StatRegistry
 
 
 class TestNormalizeModText:
@@ -50,8 +50,6 @@ class TestExtractValue:
         # _extract_value should return the low end (first number in the string)
         assert _extract_value("+(35-45) to maximum Life") == 35.0
 
-
-from src.stat_registry import StatRegistry
 
 
 class TestStatRegistry:
