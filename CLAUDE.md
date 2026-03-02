@@ -10,17 +10,20 @@ https://github.com/exile-center/better-trading
 
 ```bash
 # Full mode — creates real saved searches on pathofexile.com
-python main.py https://pobb.in/mmbI9FaEzjsi --league Standard
+python3 main.py https://pobb.in/mmbI9FaEzjsi --league Standard
+
+# Show mod-by-mod stat filter match report for rare items
+python3 main.py https://pobb.in/mmbI9FaEzjsi --league Standard --verbose
 
 # Dry-run — just prints trade URLs (no API calls, no rate limiting)
-python main.py https://pobb.in/mmbI9FaEzjsi --no-api
+python3 main.py https://pobb.in/mmbI9FaEzjsi --no-api
 
 # PoE 2 build
-python main.py https://pobb.in/<id> --league "Standard" --version 2
+python3 main.py https://pobb.in/<id> --league "Standard" --version 2
 
 # Control stat filters on rare items
-python main.py https://pobb.in/<id> --league Standard --filter-strategy none
-python main.py https://pobb.in/<id> --league Standard --filter-top-n 3
+python3 main.py https://pobb.in/<id> --league Standard --filter-strategy none
+python3 main.py https://pobb.in/<id> --league Standard --filter-top-n 3
 ```
 
 **Output:** a `3:BASE64...` string the user pastes into Better Trading:
@@ -31,13 +34,24 @@ python main.py https://pobb.in/<id> --league Standard --filter-top-n 3
 ```
 poe_planner/
 ├── CLAUDE.md               ← you are here
-├── main.py                 ← CLI entry point (argparse)
+├── main.py                 ← CLI entry point; _build_argument_parser() is standalone for tests
 ├── requirements.txt        ← only needs `requests`
+├── tests/
+│   ├── test_pob_parser.py
+│   ├── test_stat_registry.py
+│   ├── test_filter_strategies.py
+│   ├── test_trade_queries.py
+│   └── test_main.py
 └── src/
     ├── pob_parser.py       ← fetch + parse pobb.in builds
     ├── trade_queries.py    ← build PoE trade API query JSON per item
     ├── poe_trade.py        ← POST to trade API, collect search slugs
-    └── better_trading.py   ← assemble the v3 import string
+    ├── better_trading.py   ← assemble the v3 import string
+    ├── stat_registry.py    ← fetch/cache trade stat IDs; map POB mod text → stat ID
+    ├── mod_priority.py     ← slot-based heuristic for ranking rare item mods
+    └── filter_strategies/
+        ├── base.py         ← ModFilterStrategy Protocol
+        └── top_n_and.py    ← TopNAndStrategy: top-N enabled, rest disabled
 ```
 
 ## Architecture & Key Decisions
@@ -52,19 +66,27 @@ poe_planner/
 - Items live in `<Items activeItemSet="N">` with multiple `<ItemSet id="N">` children (one per progression stage)
 - **Best item set selection**: score every `<ItemSet>` by `uniques×3 + rares×1`, pick the highest score so we target endgame gear even when `activeItemSet` points at a leveling stage
 - POB slot name for the helmet is **`"Helmet"`** (not `"Helm"`)
-- Item text format inside `<Item>`: multi-line, starts with `Rarity: UNIQUE/RARE/MAGIC/NORMAL`, then name line, then base-type line (for UNIQUE/RARE/MAGIC), followed by properties and mods; variant markers like `{variant:1}` are stripped
+- Item text format inside `<Item>`: multi-line, starts with `Rarity: UNIQUE/RARE/MAGIC/NORMAL`, then name line, then base-type line (for UNIQUE/RARE/MAGIC), followed by properties and mods; variant/tag markers like `{variant:1}`, `{crafted}`, `{range:0.5}` are stripped
+- **`Implicits:` uses a capital I** in POB XML — the parser must use `line.lower().startswith("implicits:")` to detect it
+- Mods after `Implicits: N` may include POB build-guide notes (lines starting with `^`) — these fail stat lookup silently, which is correct behaviour
 
-### 3. Trade queries (`src/trade_queries.py`)
+### 3. Stat registry (`src/stat_registry.py`)
+- Fetches `GET /api/trade/data/stats` → list of `{id, text, type}` entries; only `explicit` type indexed
+- Cached at `~/.cache/poe-planner/stats-v{version}.json` with 7-day TTL
+- `_normalize_mod_text`: collapses parenthetical ranges `(35-45)` or `(1.5-2.0)` → low end first, then replaces all numbers with `#`
+- `StatRegistry.lookup` is case-insensitive (both stored keys and query are lowercased after normalization)
+
+### 4. Trade queries (`src/trade_queries.py`)
 - **Unique items**: search by `name` (exact unique item name)
-- **Rare / other**: search by `type` (base item type)
+- **Rare / other**: search by `type` (base item type) + optional stat filters from strategy
 
-### 4. PoE Trade API (`src/poe_trade.py`)
+### 5. PoE Trade API (`src/poe_trade.py`)
 - `POST https://www.pathofexile.com/api/trade/search/{league}` → `{"id": "SLUG"}`
 - No authentication required
 - Rate limit: ~5 req / 5 s → use **1.2 s delay** between calls
 - On 429: honour `Retry-After` header; fall back to `[10, 30, 60]` s backoff; max 3 retries
 
-### 5. Better Trading v3 import format (`src/better_trading.py`)
+### 6. Better Trading v3 import format (`src/better_trading.py`)
 ```
 3:<base64(JSON)>
 ```
@@ -85,7 +107,9 @@ JSON payload (`ExportedFolderStructV3`):
 - Encoding: standard `base64.b64encode` of UTF-8 JSON (not URL-safe base64)
 
 ## Known Limitations / Next Steps
-- **Rare items** are searched by base type + slot-prioritised stat filters. Top 2 mods are pre-enabled; the rest appear as disabled checkboxes. Use `--filter-strategy none` to revert to base-type-only. Future: `sum-weighted` strategy, tier matching via poedb.tw.
+- **Rare items** are searched by base type + all stat filters added as disabled checkboxes (default `--filter-top-n 0`). Use `--filter-top-n N` to pre-enable top N mods. Use `--filter-strategy none` to revert to base-type-only. Future: `sum-weighted` strategy, tier matching via poedb.tw.
+- **Stat registry** only indexes `explicit` stat types. `crafted` and `enchant` mods will not match (silently skipped). Future: expand indexed types.
 - **Rate limiting** from the PoE trade API can cause some items to be skipped on large builds; the tool retries but may still fail the last few items
 - Ascendancy icons for PoE 2 may not all be correct (PoE 2 icon names not fully verified against Better Trading source)
 - No flask searches are generated (by design — flasks aren't worth trading individually in most builds)
+- `--verbose` has no effect with `--no-api` (no-api exits before the stat registry is loaded)
